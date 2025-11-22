@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>برنامج متابعة السيارات - MIFT Car Profile</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Cairo', sans-serif; }
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #3b82f6; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+<script>
+const firebaseConfig = {
+    apiKey: "AIzaSyAVs6ClD59pf6BGHDZ1g7Bc-vN9ZW6UezU",
+    authDomain: "mift-car-profile.firebaseapp.com",
+    projectId: "mift-car-profile",
+    storageBucket: "mift-car-profile.firebasestorage.app",
+    messagingSenderId: "851540250746",
+    appId: "1:851540250746:web:600fc50d92cf054f17abc3"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+</script>
+
+<div id="loading" class="min-h-screen bg-gradient-to-br from-blue-900 to-teal-700 flex items-center justify-center">
+    <div class="text-center text-white">
+        <div class="loader mx-auto mb-4"></div>
+        <p>جاري التحميل...</p>
+    </div>
+</div>
+
+<div id="authScreen" class="hidden min-h-screen bg-gradient-to-br from-blue-900 via-blue-800 to-teal-700 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8">
+        <div class="text-center mb-6">
+            <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                <svg class="w-10 h-10 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"></path>
+                </svg>
+            </div>
+            <h1 class="text-2xl font-bold text-gray-800">برنامج متابعة السيارات</h1>
+            <p class="text-sm text-gray-500">MIFT Car Profile</p>
+        </div>
+        
+        <div id="authMsg" class="hidden p-3 rounded-lg mb-4 text-sm"></div>
+        
+        <div class="flex bg-gray-100 rounded-lg p-1 mb-4">
+            <button onclick="switchAuth('login')" id="loginTab" class="flex-1 py-2 rounded-lg bg-blue-600 text-white transition">دخول</button>
+            <button onclick="switchAuth('register')" id="registerTab" class="flex-1 py-2 rounded-lg text-gray-600 transition">تسجيل</button>
+        </div>
+        
+        <div class="space-y-4">
+            <input type="email" id="authEmail" class="w-full p-3 border rounded-lg" placeholder="البريد الإلكتروني">
+            <input type="password" id="authPassword" class="w-full p-3 border rounded-lg" placeholder="كلمة المرور">
+            <div id="registerFields" class="hidden space-y-4">
+                <input type="password" id="authPassword2" class="w-full p-3 border rounded-lg" placeholder="تأكيد كلمة المرور">
+                <select id="authRole" class="w-full p-3 border rounded-lg">
+                    <option value="user">مستخدم</option>
+                    <option value="admin">مدير نظام</option>
+                </select>
+            </div>
+            <button onclick="submitAuth()" id="authBtn" class="w-full bg-blue-600 text-white p-3 rounded-lg hover:bg-blue-700 font-medium">دخول</button>
+        </div>
+    </div>
+</div>
+
+<div id="mainApp" class="hidden">
+    <header class="bg-gradient-to-l from-blue-900 to-blue-700 text-white shadow-lg">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div>
+                <h1 class="text-xl font-bold">برنامج متابعة السيارات</h1>
+                <p class="text-xs opacity-75">MIFT Car Profile</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <span id="userEmail" class="text-sm bg-white/20 px-3 py-1 rounded-full"></span>
+                <button onclick="logout()" class="bg-red-500 px-3 py-1 rounded text-sm hover:bg-red-600">خروج</button>
+            </div>
+        </div>
+    </header>
+    
+    <nav class="bg-white shadow">
+        <div class="container mx-auto flex">
+            <button onclick="showScreen('cars')" id="navCars" class="px-6 py-3 font-medium text-blue-600 border-b-2 border-blue-600">السيارات</button>
+            <button onclick="showScreen('maintenance')" id="navMaintenance" class="px-6 py-3 font-medium text-gray-600 border-b-2 border-transparent">الصيانات</button>
+            <button onclick="showScreen('reports')" id="navReports" class="px-6 py-3 font-medium text-gray-600 border-b-2 border-transparent">التقارير</button>
+        </div>
+    </nav>
+    
+    <div id="carsScreen" class="container mx-auto p-4">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-bold">السيارات</h2>
+            <button onclick="openCarForm()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">+ إضافة سيارة</button>
+        </div>
+        <div id="carsList" class="space-y-3"></div>
+    </div>
+    
+    <div id="maintenanceScreen" class="hidden container mx-auto p-4">
+        <div class="bg-white rounded-lg shadow p-4 mb-4">
+            <label class="block mb-2 font-medium">اختر السيارة</label>
+            <select id="carSelect" onchange="loadCarData()" class="w-full p-3 border rounded-lg">
+                <option value="">-- اختر سيارة --</option>
+            </select>
+        </div>
+        <div id="carDetails" class="hidden">
+            <div id="selectedCarInfo" class="bg-blue-50 rounded-lg p-4 mb-4"></div>
+            <div class="flex gap-2 mb-4">
+                <button onclick="showTab('repairs')" id="tabRepairs" class="flex-1 py-2 rounded-lg bg-blue-600 text-white">الإصلاحات</button>
+                <button onclick="showTab('invoices')" id="tabInvoices" class="flex-1 py-2 rounded-lg bg-white">الفواتير</button>
+            </div>
+            <div id="repairsTab" class="bg-white rounded-lg shadow p-4">
+                <div class="flex justify-between mb-4">
+                    <h3 class="font-bold">طلبات الإصلاح</h3>
+                    <button onclick="openRepairForm()" class="bg-blue-600 text-white px-3 py-1 rounded text-sm">+ إضافة</button>
+                </div>
+                <div id="repairsList"></div>
+            </div>
+            <div id="invoicesTab" class="hidden bg-white rounded-lg shadow p-4">
+                <div class="flex justify-between mb-4">
+                    <h3 class="font-bold">الفواتير</h3>
+                    <button onclick="openInvoiceForm()" class="bg-blue-600 text-white px-3 py-1 rounded text-sm">+ إضافة</button>
+                </div>
+                <div id="invoicesList"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="reportsScreen" class="hidden container mx-auto p-4">
+        <div class="bg-white rounded-lg shadow p-4 mb-4">
+            <h2 class="font-bold mb-4">البحث والتقارير</h2>
+            <div class="flex gap-2">
+                <input id="searchQuery" class="flex-1 p-3 border rounded-lg" placeholder="ابحث برقم اللوحة، الماركة...">
+                <button onclick="searchCars()" class="bg-blue-600 text-white px-6 rounded-lg">بحث</button>
+            </div>
+        </div>
+        <div id="searchResults" class="hidden bg-white rounded-lg shadow p-4">
+            <div class="flex justify-between mb-4">
+                <h3 class="font-bold">النتائج</h3>
+                <button onclick="exportCSV()" class="bg-green-600 text-white px-4 py-1 rounded text-sm">تصدير CSV</button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="bg-gray-100">
+                        <tr>
+                            <th class="p-2 text-right">اللوحة</th>
+                            <th class="p-2 text-right">الماركة</th>
+                            <th class="p-2 text-right">الموديل</th>
+                            <th class="p-2 text-right">النوع</th>
+                            <th class="p-2 text-right">الحالة</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resultsBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="carModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+        <h3 id="carFormTitle" class="text-lg font-bold mb-4">إضافة سيارة</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+            <input id="plateL" class="p-2 border rounded" placeholder="حروف اللوحة *">
+            <input id="plateN" class="p-2 border rounded" placeholder="أرقام اللوحة *">
+            <input id="brand" class="p-2 border rounded" placeholder="الماركة *">
+            <input id="year" class="p-2 border rounded" placeholder="سنة الموديل *">
+            <input id="engine" class="p-2 border rounded" placeholder="رقم الموتور *">
+            <input id="chassis" class="p-2 border rounded" placeholder="رقم الشاسية *">
+            <input id="cyl" class="p-2 border rounded" placeholder="عدد السلندرات *">
+            <select id="carType" class="p-2 border rounded">
+                <option>ليموزين</option><option>جيب</option><option>ميكروباص</option>
+                <option>مينى باص</option><option>اتوبيس</option><option>بيك اب</option>
+            </select>
+            <select id="status" class="p-2 border rounded">
+                <option>صالحة</option><option>تحت الاصلاح</option><option>معطلة</option><option>مكهنة</option>
+            </select>
+            <input type="date" id="licStart" class="p-2 border rounded">
+            <input id="licAuth" class="p-2 border rounded" placeholder="جهة الترخيص *">
+            <select id="fuel" class="p-2 border rounded">
+                <option>بنزين</option><option>سولار</option><option>غاز طبيعى</option>
+            </select>
+        </div>
+        <div class="flex gap-2 mt-4 justify-end">
+            <button onclick="closeCarForm()" class="px-4 py-2 border rounded">إلغاء</button>
+            <button onclick="saveCar()" class="px-4 py-2 bg-blue-600 text-white rounded">حفظ</button>
+        </div>
+    </div>
+</div>
+
+<div id="repairModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
+        <h3 class="font-bold mb-4">إضافة طلب إصلاح</h3>
+        <div class="space-y-3">
+            <input type="date" id="repairDate" class="w-full p-2 border rounded">
+            <input id="repairDriver" class="w-full p-2 border rounded" placeholder="اسم السائق *">
+            <input id="repairItem" class="w-full p-2 border rounded" placeholder="الصنف">
+            <input id="repairOdometer" class="w-full p-2 border rounded" placeholder="قراءة العداد">
+        </div>
+        <div class="flex gap-2 mt-4 justify-end">
+            <button onclick="closeRepairForm()" class="px-4 py-2 border rounded">إلغاء</button>
+            <button onclick="saveRepair()" class="px-4 py-2 bg-blue-600 text-white rounded">حفظ</button>
+        </div>
+    </div>
+</div>
+
+<div id="invoiceModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
+        <h3 class="font-bold mb-4">إضافة فاتورة</h3>
+        <div class="space-y-3">
+            <input id="invNum" class="w-full p-2 border rounded" placeholder="رقم الفاتورة *">
+            <input id="invVendor" class="w-full p-2 border rounded" placeholder="اسم الجهة *">
+            <input id="invItem" class="w-full p-2 border rounded" placeholder="الصنف">
+            <input id="invDesc" class="w-full p-2 border rounded" placeholder="الوصف">
+            <input id="invTotal" class="w-full p-2 border rounded" placeholder="الإجمالي *">
+        </div>
+        <div class="flex gap-2 mt-4 justify-end">
+            <button onclick="closeInvoiceForm()" class="px-4 py-2 border rounded">إلغاء</button>
+            <button onclick="saveInvoice()" class="px-4 py-2 bg-blue-600 text-white rounded">حفظ</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentUser = null;
+let authMode = 'login';
+let editingCarId = null;
+let selectedCarId = null;
+let allCars = [];
+
+auth.onAuthStateChanged(user => {
+    document.getElementById('loading').classList.add('hidden');
+    if (user) {
+        currentUser = user;
+        document.getElementById('userEmail').textContent = user.email;
+        document.getElementById('authScreen').classList.add('hidden');
+        document.getElementById('mainApp').classList.remove('hidden');
+        loadCars();
+    } else {
+        document.getElementById('authScreen').classList.remove('hidden');
+        document.getElementById('mainApp').classList.add('hidden');
+    }
+});
+
+function switchAuth(mode) {
+    authMode = mode;
+    document.getElementById('loginTab').className = mode === 'login' ? 'flex-1 py-2 rounded-lg bg-blue-600 text-white transition' : 'flex-1 py-2 rounded-lg text-gray-600 transition';
+    document.getElementById('registerTab').className = mode === 'register' ? 'flex-1 py-2 rounded-lg bg-blue-600 text-white transition' : 'flex-1 py-2 rounded-lg text-gray-600 transition';
+    document.getElementById('registerFields').classList.toggle('hidden', mode === 'login');
+    document.getElementById('authBtn').textContent = mode === 'login' ? 'دخول' : 'تسجيل';
+}
+
+function showAuthMsg(msg, isError) {
+    const el = document.getElementById('authMsg');
+    el.textContent = msg;
+    el.className = 'p-3 rounded-lg mb-4 text-sm ' + (isError ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700');
+    el.classList.remove('hidden');
+}
+
+async function submitAuth() {
+    const email = document.getElementById('authEmail').value;
+    const password = document.getElementById('authPassword').value;
+    if (!email || !password) { showAuthMsg('يرجى ملء الحقول', true); return; }
+    try {
+        if (authMode === 'login') {
+            await auth.signInWithEmailAndPassword(email, password);
+        } else {
+            const pw2 = document.getElementById('authPassword2').value;
+            if (password !== pw2) { showAuthMsg('كلمة المرور غير متطابقة', true); return; }
+            const cred = await auth.createUserWithEmailAndPassword(email, password);
+            await db.collection('users').doc(cred.user.uid).set({
+                email: email,
+                role: document.getElementById('authRole').value,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+        }
+    } catch (e) { showAuthMsg(e.message, true); }
+}
+
+function logout() { auth.signOut(); }
+
+function showScreen(screen) {
+    ['cars', 'maintenance', 'reports'].forEach(s => {
+        document.getElementById(s + 'Screen').classList.toggle('hidden', s !== screen);
+        document.getElementById('nav' + s.charAt(0).toUpperCase() + s.slice(1)).className = s === screen ? 'px-6 py-3 font-medium text-blue-600 border-b-2 border-blue-600' : 'px-6 py-3 font-medium text-gray-600 border-b-2 border-transparent';
+    });
+    if (screen === 'maintenance') updateCarSelect();
+}
+
+async function loadCars() {
+    const snapshot = await db.collection('cars').where('userId', '==', currentUser.uid).get();
+    allCars = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    renderCars();
+}
+
+function renderCars() {
+    const container = document.getElementById('carsList');
+    if (allCars.length === 0) {
+        container.innerHTML = '<div class="bg-white rounded-lg p-8 text-center text-gray-500">لا توجد سيارات مسجلة</div>';
+        return;
+    }
+    container.innerHTML = allCars.map(c => '<div class="bg-white rounded-lg shadow p-4 flex justify-between items-center"><div><h3 class="font-bold">' + c.plateL + ' - ' + c.plateN + '</h3><p class="text-gray-600 text-sm">' + c.brand + ' - ' + c.year + '</p><div class="flex gap-2 mt-1"><span class="text-xs px-2 py-1 rounded ' + (c.status === 'صالحة' ? 'bg-green-100 text-green-800' : c.status === 'معطلة' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800') + '">' + c.status + '</span><span class="text-xs px-2 py-1 rounded bg-blue-100 text-blue-800">' + c.carType + '</span></div></div><div class="flex gap-2"><button onclick="editCar(\'' + c.id + '\')" class="text-blue-600 hover:bg-blue-50 p-2 rounded">تعديل</button><button onclick="deleteCar(\'' + c.id + '\')" class="text-red-600 hover:bg-red-50 p-2 rounded">حذف</button></div></div>').join('');
+}
+
+function openCarForm() {
+    editingCarId = null;
+    document.getElementById('carFormTitle').textContent = 'إضافة سيارة';
+    ['plateL','plateN','brand','year','engine','chassis','cyl','licStart','licAuth'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('carModal').classList.remove('hidden');
+}
+
+function editCar(id) {
+    const car = allCars.find(c => c.id === id);
+    if (!car) return;
+    editingCarId = id;
+    document.getElementById('carFormTitle').textContent = 'تعديل السيارة';
+    document.getElementById('plateL').value = car.plateL || '';
+    document.getElementById('plateN').value = car.plateN || '';
+    document.getElementById('brand').value = car.brand || '';
+    document.getElementById('year').value = car.year || '';
+    document.getElementById('engine').value = car.engine || '';
+    document.getElementById('chassis').value = car.chassis || '';
+    document.getElementById('cyl').value = car.cyl || '';
+    document.getElementById('carType').value = car.carType || 'ليموزين';
+    document.getElementById('status').value = car.status || 'صالحة';
+    document.getElementById('licStart').value = car.licStart || '';
+    document.getElementById('licAuth').value = car.licAuth || '';
+    document.getElementById('fuel').value = car.fuel || 'بنزين';
+    document.getElementById('carModal').classList.remove('hidden');
+}
+
+function closeCarForm() { document.getElementById('carModal').classList.add('hidden'); }
+
+async function saveCar() {
+    const data = {
+        plateL: document.getElementById('plateL').value,
+        plateN: document.getElementById('plateN').value,
+        brand: document.getElementById('brand').value,
+        year: document.getElementById('year').value,
+        engine: document.getElementById('engine').value,
+        chassis: document.getElementById('chassis').value,
+        cyl: document.getElementById('cyl').value,
+        carType: document.getElementById('carType').value,
+        status: document.getElementById('status').value,
+        licStart: document.getElementById('licStart').value,
+        licAuth: document.getElementById('licAuth').value,
+        fuel: document.getElementById('fuel').value,
+        userId: currentUser.uid
+    };
+    if (!data.plateL || !data.plateN || !data.brand || !data.year || !data.engine || !data.chassis || !data.cyl || !data.licStart || !data.licAuth) {
+        alert('يرجى ملء جميع الحقول الأساسية'); return;
+    }
+    try {
+        if (editingCarId) { await db.collection('cars').doc(editingCarId).update(data); }
+        else { await db.collection('cars').add(data); }
+        closeCarForm(); loadCars();
+    } catch (e) { alert('خطأ: ' + e.message); }
+}
+
+async function deleteCar(id) {
+    if (!confirm('هل أنت متأكد من حذف السيارة؟')) return;
+    await db.collection('cars').doc(id).delete();
+    loadCars();
+}
+
+function updateCarSelect() {
+    document.getElementById('carSelect').innerHTML = '<option value="">-- اختر سيارة --</option>' + allCars.map(c => '<option value="' + c.id + '">' + c.plateL + ' - ' + c.plateN + ' (' + c.brand + ')</option>').join('');
+}
+
+async function loadCarData() {
+    selectedCarId = document.getElementById('carSelect').value;
+    if (!selectedCarId) { document.getElementById('carDetails').classList.add('hidden'); return; }
+    const car = allCars.find(c => c.id === selectedCarId);
+    document.getElementById('selectedCarInfo').innerHTML = '<strong>السيارة:</strong> ' + car.plateL + ' - ' + car.plateN + ' | ' + car.brand + ' ' + car.year + ' | ' + car.status;
+    document.getElementById('carDetails').classList.remove('hidden');
+    loadRepairs(); loadInvoices();
+}
+
+function showTab(tab) {
+    document.getElementById('repairsTab').classList.toggle('hidden', tab !== 'repairs');
+    document.getElementById('invoicesTab').classList.toggle('hidden', tab !== 'invoices');
+    document.getElementById('tabRepairs').className = tab === 'repairs' ? 'flex-1 py-2 rounded-lg bg-blue-600 text-white' : 'flex-1 py-2 rounded-lg bg-white';
+    document.getElementById('tabInvoices').className = tab === 'invoices' ? 'flex-1 py-2 rounded-lg bg-blue-600 text-white' : 'flex-1 py-2 rounded-lg bg-white';
+}
+
+async function loadRepairs() {
+    const snapshot = await db.collection('repairs').where('carId', '==', selectedCarId).get();
+    const repairs = snapshot.docs.map(d => d.data());
+    document.getElementById('repairsList').innerHTML = repairs.length === 0 ? '<p class="text-gray-500 text-center py-4">لا توجد طلبات</p>' : repairs.map(r => '<div class="border-b py-2"><strong>' + (r.date || '') + '</strong> - ' + (r.driver || '') + (r.item ? ' - ' + r.item : '') + '</div>').join('');
+}
+
+async function loadInvoices() {
+    const snapshot = await db.collection('invoices').where('carId', '==', selectedCarId).get();
+    const invoices = snapshot.docs.map(d => d.data());
+    document.getElementById('invoicesList').innerHTML = invoices.length === 0 ? '<p class="text-gray-500 text-center py-4">لا توجد فواتير</p>' : invoices.map(i => '<div class="border-b py-2"><strong>#' + i.num + '</strong> - ' + i.vendor + ' - ' + i.total + ' ج.م</div>').join('');
+}
+
+function openRepairForm() {
+    ['repairDate','repairDriver','repairItem','repairOdometer'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('repairModal').classList.remove('hidden');
+}
+function closeRepairForm() { document.getElementById('repairModal').classList.add('hidden'); }
+
+async function saveRepair() {
+    const date = document.getElementById('repairDate').value;
+    const driver = document.getElementById('repairDriver').value;
+    if (!date || !driver) { alert('يرجى ملء التاريخ واسم السائق'); return; }
+    await db.collection('repairs').add({
+        carId: selectedCarId,
+        date: date,
+        driver: driver,
+        item: document.getElementById('repairItem').value,
+        odometer: document.getElementById('repairOdometer').value,
+        userId: currentUser.uid
+    });
+    closeRepairForm();
+    loadRepairs();
+}
+
+function openInvoiceForm() {
+    ['invNum','invVendor','invItem','invDesc','invTotal'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('invoiceModal').classList.remove('hidden');
+}
+function closeInvoiceForm() { document.getElementById('invoiceModal').classList.add('hidden'); }
+
+async function saveInvoice() {
+    const num = document.getElementById('invNum').value;
+    const vendor = document.getElementById('invVendor').value;
+    const total = document.getElementById('invTotal').value;
+    if (!num || !vendor || !total) { alert('يرجى ملء البيانات الأساسية'); return; }
+    const existing = await db.collection('invoices').where('num', '==', num).where('carId', '==', selectedCarId).get();
+    if (!existing.empty) { alert('رقم الفاتورة موجود مسبقاً'); return; }
+    await db.collection('invoices').add({
+        carId: selectedCarId,
+        num: num,
+        vendor: vendor,
+        item: document.getElementById('invItem').value,
+        desc: document.getElementById('invDesc').value,
+        total: total,
+        userId: currentUser.uid
+    });
+    closeInvoiceForm();
+    loadInvoices();
+}
+
+let searchResults = [];
+function searchCars() {
+    const query = document.getElementById('searchQuery').value.toLowerCase().trim();
+    searchResults = !query ? [...allCars] : allCars.filter(c => 
+        (c.plateL && c.plateL.toLowerCase().includes(query)) ||
+        (c.plateN && c.plateN.toLowerCase().includes(query)) ||
+        (c.brand && c.brand.toLowerCase().includes(query)) ||
+        (c.carType && c.carType.toLowerCase().includes(query)) ||
+        (c.status && c.status.toLowerCase().includes(query))
+    );
+    document.getElementById('searchResults').classList.remove('hidden');
+    document.getElementById('resultsBody').innerHTML = searchResults.map(c => '<tr class="border-b"><td class="p-2">' + c.plateL + ' - ' + c.plateN + '</td><td class="p-2">' + c.brand + '</td><td class="p-2">' + c.year + '</td><td class="p-2">' + c.carType + '</td><td class="p-2"><span class="px-2 py-1 rounded text-xs ' + (c.status === 'صالحة' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800') + '">' + c.status + '</span></td></tr>').join('');
+}
+
+function exportCSV() {
+    if (searchResults.length === 0) { alert('لا توجد نتائج للتصدير'); return; }
+    const headers = ['اللوحة', 'الماركة', 'الموديل', 'النوع', 'الحالة', 'الوقود'];
+    const rows = searchResults.map(c => [c.plateL + '-' + c.plateN, c.brand, c.year, c.carType, c.status, c.fuel]);
+    const csv = [headers, ...rows].map(r => r.join(',')).join('\n');
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'cars_report.csv';
+    a.click();
+}
+</script>
+</body>
+</html>
